@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+
+{% block title %}Reportes - Visión Computacional{% endblock %}
+
+{% block head_extra %}
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+{% endblock %}
+
+{% block header_title %}Reportes y Estadísticas{% endblock %}
+
+{% block header_subtitle %}Análisis de ocupación y patrones de uso{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Alerta de aforo excedido -->
+    <div class="col-12">
+        <div id="alerta-aforo-excedido" class="alert alert-danger text-center fw-bold d-none" role="alert">
+            ¡Aforo máximo excedido! Por favor, tome medidas de control.
+        </div>
+    </div>
+    <!-- Resumen General -->
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <h3 class="card-title">📊 Resumen General</h3>
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <h4>👥 Ocupación Promedio</h4>
+                            <p id="avg-occupancy" class="display-6">0%</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <h4>⏱️ Tiempo Promedio de Permanencia</h4>
+                            <p id="avg-stay-time" class="display-6">0 min</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <h4>🏆 Sector más Ocupado</h4>
+                            <p id="most-occupied-sector" class="display-6">-</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-center">
+                            <h4>🚪 Ingresos / Salidas</h4>
+                            <p class="display-6"><span id="ingresos-reporte">0</span> / <span id="salidas-reporte">0</span></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gráfico de Ocupación -->
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <h3 class="card-title">📈 Ocupación por Sector</h3>
+                <canvas id="sector-chart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detalles por Sector -->
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <h3 class="card-title">🔍 Detalles por Sector</h3>
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h5>Arriba Izquierda</h5>
+                                <div class="mb-2">
+                                    <small class="text-muted">Personas Actuales</small>
+                                    <p id="arriba_izquierda-count" class="display-6 mb-0">0</p>
+                                </div>
+                                <div>
+                                    <small class="text-muted">Ocupación Promedio</small>
+                                    <p id="arriba_izquierda-percent" class="text-muted mb-0">0%</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h5>Arriba Derecha</h5>
+                                <div class="mb-2">
+                                    <small class="text-muted">Personas Actuales</small>
+                                    <p id="arriba_derecha-count" class="display-6 mb-0">0</p>
+                                </div>
+                                <div>
+                                    <small class="text-muted">Ocupación Promedio</small>
+                                    <p id="arriba_derecha-percent" class="text-muted mb-0">0%</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h5>Abajo Izquierda</h5>
+                                <div class="mb-2">
+                                    <small class="text-muted">Personas Actuales</small>
+                                    <p id="abajo_izquierda-count" class="display-6 mb-0">0</p>
+                                </div>
+                                <div>
+                                    <small class="text-muted">Ocupación Promedio</small>
+                                    <p id="abajo_izquierda-percent" class="text-muted mb-0">0%</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <h5>Abajo Derecha</h5>
+                                <div class="mb-2">
+                                    <small class="text-muted">Personas Actuales</small>
+                                    <p id="abajo_derecha-count" class="display-6 mb-0">0</p>
+                                </div>
+                                <div>
+                                    <small class="text-muted">Ocupación Promedio</small>
+                                    <p id="abajo_derecha-percent" class="text-muted mb-0">0%</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Tabla de tiempos por ID -->
+    <div class="col-12">
+        <div class="card mt-4">
+            <div class="card-body">
+                <h3 class="card-title">🕒 Tiempos por ID</h3>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped" id="tabla-tiempos-id">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>Tiempo de permanencia (segundos)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Aquí se llenará dinámicamente -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="d-flex justify-content-center align-items-center mt-2" id="paginacion-tiempos-id">
+                    <button class="btn btn-secondary me-2" id="btn-prev-tiempos-id">Anterior</button>
+                    <span id="pagina-actual-tiempos-id">1</span>
+                    <button class="btn btn-secondary ms-2" id="btn-next-tiempos-id">Siguiente</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+// Configuración de colores
+const colors = {
+    top_left: 'rgba(255, 99, 132, 0.8)',
+    top_right: 'rgba(54, 162, 235, 0.8)',
+    bottom_left: 'rgba(255, 206, 86, 0.8)',
+    bottom_right: 'rgba(75, 192, 192, 0.8)'
+};
+
+// Gráfico de sectores
+const sectorCtx = document.getElementById('sector-chart').getContext('2d');
+const sectorChart = new Chart(sectorCtx, {
+    type: 'bar',
+    data: {
+        labels: ['Arriba Izquierda', 'Arriba Derecha', 'Abajo Izquierda', 'Abajo Derecha'],
+        datasets: [{
+            label: 'Personas por Sector',
+            data: [0, 0, 0, 0],
+            backgroundColor: [
+                colors.top_left,
+                colors.top_right,
+                colors.bottom_left,
+                colors.bottom_right
+            ]
+        }]
+    },
+    options: {
+        responsive: true,
+        scales: {
+            y: {
+                beginAtZero: true,
+                title: {
+                    display: true,
+                    text: 'Número de Personas'
+                }
+            }
+        }
+    }
+});
+
+// Función para actualizar las estadísticas
+function updateStatistics() {
+    fetch('/get_statistics')
+        .then(response => response.json())
+        .then(data => {
+            // Actualizar resumen general
+            document.getElementById('avg-occupancy').textContent = 
+                `${Math.round(data.ocupacion_promedio)}%`;
+            document.getElementById('avg-stay-time').textContent = 
+                `${Math.round(data.time_analysis.tiempo_permanencia_promedio / 60)} min`;
+            document.getElementById('most-occupied-sector').textContent = 
+                data.sector_mas_ocupado;
+            document.getElementById('ingresos-reporte').textContent = data.ingresos_salidas.ingresos;
+            document.getElementById('salidas-reporte').textContent = data.ingresos_salidas.salidas;
+
+            // Alerta de aforo excedido
+            mostrarAlertaAforoExcedido(data.total_personas, 80);
+
+            // Actualizar gráfico de sectores
+            sectorChart.data.datasets[0].data = [
+                data.ocupacion_sectores.arriba_izquierda,
+                data.ocupacion_sectores.arriba_derecha,
+                data.ocupacion_sectores.abajo_izquierda,
+                data.ocupacion_sectores.abajo_derecha
+            ];
+            sectorChart.update();
+
+            // Actualizar detalles por sector
+            updateSectorDetails(data.conteo_sectores, data.ocupacion_sectores);
+
+            // Actualizar tabla de tiempos por ID
+            actualizarTablaTiemposID(data.tiempos_personas);
+        })
+        .catch(error => {
+            console.error('Error al obtener estadísticas:', error);
+        });
+}
+
+// Función para actualizar los detalles por sector
+function updateSectorDetails(counts, occupancy) {
+    const sectors = ['arriba_izquierda', 'arriba_derecha', 'abajo_izquierda', 'abajo_derecha'];
+    sectors.forEach(sector => {
+        const countElem = document.getElementById(`${sector}-count`);
+        const percentElem = document.getElementById(`${sector}-percent`);
+        
+        if (countElem && percentElem) {
+            countElem.textContent = Math.round(counts[sector]);
+            percentElem.textContent = `${Math.round(occupancy[sector])}%`;
+        }
+    });
+}
+
+function actualizarTablaTiemposID(tiempos) {
+    // Paginación
+    window._tiemposPersonasData = tiempos || {};
+    window._paginaActualTiempos = window._paginaActualTiempos || 1;
+    renderTablaTiemposID();
+}
+
+function renderTablaTiemposID() {
+    const tiempos = window._tiemposPersonasData || {};
+    const pagina = window._paginaActualTiempos || 1;
+    const porPagina = 50;
+    const tbody = document.querySelector('#tabla-tiempos-id tbody');
+    tbody.innerHTML = '';
+    const ids = Object.keys(tiempos);
+    if (ids.length === 0) {
+        const fila = document.createElement('tr');
+        const celda = document.createElement('td');
+        celda.colSpan = 2;
+        celda.className = 'text-center';
+        celda.textContent = 'No hay datos disponibles';
+        fila.appendChild(celda);
+        tbody.appendChild(fila);
+        document.getElementById('pagina-actual-tiempos-id').textContent = 1;
+        return;
+    }
+    const totalPaginas = Math.ceil(ids.length / porPagina);
+    const inicio = (pagina - 1) * porPagina;
+    const fin = Math.min(inicio + porPagina, ids.length);
+    ids.slice(inicio, fin).forEach(id => {
+        const info = tiempos[id];
+        const fila = document.createElement('tr');
+        const celdaId = document.createElement('td');
+        celdaId.textContent = id;
+        const celdaTiempo = document.createElement('td');
+        let tiempo = info.permanencia;
+        if (typeof tiempo === 'number' && !isNaN(tiempo)) {
+            celdaTiempo.textContent = tiempo.toFixed(1);
+        } else {
+            celdaTiempo.textContent = '-';
+        }
+        fila.appendChild(celdaId);
+        fila.appendChild(celdaTiempo);
+        tbody.appendChild(fila);
+    });
+    document.getElementById('pagina-actual-tiempos-id').textContent = pagina + ' / ' + totalPaginas;
+    document.getElementById('btn-prev-tiempos-id').disabled = (pagina === 1);
+    document.getElementById('btn-next-tiempos-id').disabled = (pagina === totalPaginas || totalPaginas === 0);
+}
+
+document.getElementById('btn-prev-tiempos-id').addEventListener('click', function() {
+    if (window._paginaActualTiempos > 1) {
+        window._paginaActualTiempos--;
+        renderTablaTiemposID();
+    }
+});
+document.getElementById('btn-next-tiempos-id').addEventListener('click', function() {
+    const tiempos = window._tiemposPersonasData || {};
+    const totalPaginas = Math.ceil(Object.keys(tiempos).length / 50);
+    if (window._paginaActualTiempos < totalPaginas) {
+        window._paginaActualTiempos++;
+        renderTablaTiemposID();
+    }
+});
+
+function mostrarAlertaAforoExcedido(actual, maximo) {
+    const alerta = document.getElementById('alerta-aforo-excedido');
+    if (actual > maximo) {
+        alerta.classList.remove('d-none');
+    } else {
+        alerta.classList.add('d-none');
+    }
+}
+
+// Actualizar estadísticas cada 5 segundos
+setInterval(updateStatistics, 5000);
+updateStatistics(); // Actualización inicial
+</script>
+{% endblock %} 

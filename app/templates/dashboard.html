@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Visión Computacional{% endblock %}
+
+{% block head_extra %}
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- Socket.IO -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+{% endblock %}
+
+{% block header_title %}Dashboard - Visión Computacional{% endblock %}
+
+{% block header_subtitle %}Monitoreo en tiempo real de aforo{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-12 col-md-4">
+        <div class="card mb-3">
+            <div class="card-body text-center">
+                <h2 class="card-title">👥 Personas detectadas</h2>
+                <p id="people-count" class="display-4 text-success mb-0">0</p>
+            </div>
+        </div>
+        <div class="card mb-3">
+            <div class="card-body text-center">
+                <h2 class="card-title">📊 Porcentaje de ocupación</h2>
+                <p id="percentage" class="fs-2 mb-2">0%</p>
+                <div class="progress" style="height: 20px;">
+                    <div class="progress-bar bg-success" id="progress-bar" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+        <div class="card mb-3">
+            <div class="card-body text-center">
+                <h2 class="card-title">🏢 Aforo máximo permitido</h2>
+                <p id="max-capacity" class="fs-4">80 personas</p>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-body text-center">
+                <h2 class="card-title">🌡️ Mapa de Calor</h2>
+                <div class="form-check form-switch d-flex justify-content-center">
+                    <input class="form-check-input" type="checkbox" id="heatmap-toggle" style="width: 3em; height: 1.5em;">
+                    <label class="form-check-label ms-2" for="heatmap-toggle">Activar mapa de calor</label>
+                </div>
+            </div>
+        </div>
+        <div class="card mb-3">
+            <div class="card-body text-center">
+                <h2 class="card-title">🚪 Ingresos</h2>
+                <p id="ingresos" class="display-6 text-primary mb-0">0</p>
+            </div>
+        </div>
+        <div class="card mb-3">
+            <div class="card-body text-center">
+                <h2 class="card-title">🚶‍♂️ Salidas</h2>
+                <p id="salidas" class="display-6 text-danger mb-0">0</p>
+            </div>
+        </div>
+        <div class="card mb-3">
+            <div class="card-body text-center">
+                <h2 class="card-title">⏱️ Permanencia promedio</h2>
+                <p id="permanencia-promedio" class="fs-4 mb-0">0 s</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-8 d-flex align-items-center justify-content-center">
+        <div class="position-relative w-100" style="max-width: 900px;">
+            <img id="video-stream" src="{{ url_for('main.video_feed') }}" class="img-fluid rounded border shadow" alt="Video en vivo" style="width: 100%; object-fit: contain;">
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+    document.getElementById('heatmap-toggle').addEventListener('change', async function() {
+        const response = await fetch("{{ url_for('main.alternar_mapa_calor_ruta') }}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+        const data = await response.json();
+    });
+</script>
+<script>
+    // Script para actualizar el conteo de personas
+    const socket = io();
+    socket.on('actualizacion_conteo_personas', function(data) {
+        const maxCapacityElem = document.getElementById('max-capacity');
+        const maxCapacityText = maxCapacityElem.textContent;
+        const maxCapacity = parseInt(maxCapacityText.split(' ')[0]);
+
+        const count = data.conteo;
+        document.getElementById('people-count').textContent = count;
+        
+        // Calcular y actualizar el porcentaje
+        const percentage = (count / maxCapacity) * 100;
+        const percentageElem = document.getElementById('percentage');
+        percentageElem.textContent = `${Math.round(percentage)}%`;
+        const progressBarElem = document.getElementById('progress-bar');
+        progressBarElem.style.width = `${percentage}%`;
+        
+        // Cambiar el color de la barra según el porcentaje
+        if (percentage > 80) {
+            progressBarElem.className = 'progress-bar bg-danger';
+        } else if (percentage > 50) {
+            progressBarElem.className = 'progress-bar bg-warning';
+        } else {
+            progressBarElem.className = 'progress-bar bg-success';
+        }
+    });
+
+    // Script para actualizar ingresos, salidas y permanencia promedio
+    async function actualizarEstadisticasExtra() {
+        try {
+            const resp = await fetch('/get_statistics');
+            const data = await resp.json();
+            // Calcular permanencia promedio de los IDs que ya salieron
+            const tiempos = Object.values(data.tiempos_personas).map(t => t.permanencia).filter(Boolean);
+            let promedio = 0;
+            if (tiempos.length > 0) {
+                promedio = tiempos.reduce((a, b) => a + b, 0) / tiempos.length;
+            }
+            document.getElementById('permanencia-promedio').textContent = `${promedio.toFixed(1)} s`;
+        } catch (e) {
+            // Ignorar errores
+        }
+    }
+    setInterval(actualizarEstadisticasExtra, 2000);
+
+    // Escuchar ingresos y salidas en tiempo real
+    socket.on('actualizacion_ingresos_salidas', function(data) {
+        document.getElementById('ingresos').textContent = data.ingresos;
+        document.getElementById('salidas').textContent = data.salidas;
+    });
+</script>
+{% endblock %}
